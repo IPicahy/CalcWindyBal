@@ -37,8 +37,10 @@ class ToolTip:
             self.timer = None
 
         if not self.tw:
-            x = self.widget.winfo_rootx() + 35
-            y = self.widget.winfo_rooty() + 15
+            # Спавним подсказку строго под виджетом, опираясь на его высоту,
+            # чтобы она не перекрывала курсор мыши и саму кнопку (устраняет мерцание).
+            x = self.widget.winfo_rootx() + 20
+            y = self.widget.winfo_rooty() + self.widget.winfo_height() + 5
 
             self.tw = tk.Toplevel(self.widget)
             self.tw.wm_overrideredirect(True)
@@ -95,7 +97,7 @@ DEFAULT_PROFILES = {
         "wind_factor": 3.662,
         "gravity_factor": 1.0,
         "scope_table": {
-            "100": 0.0, "200": 0.3, "300": 0.8, "400": 151, "500": 2.0,
+            "100": 0.0, "200": 0.3, "300": 0.8, "400": 1.5, "500": 2.0,
             "600": 3.2, "700": 4.2, "800": 5.5, "900": 6.7, "1000": 8.3, "1100": 10.2
         }
     }
@@ -167,6 +169,9 @@ class UniversalBallisticStation:
         self.var_kac_head = ctk.StringVar(value=wind_state.get("kac_head", "0"))
         self.var_kac_head_dir = ctk.StringVar(value=wind_state.get("kac_head_dir", "↑ Встречный (В лицо)"))
 
+        # Ссылки на поля таблицы прицела
+        self.scope_vars = {}
+
         # === ОТСЛЕЖИВАНИЕ ИЗМЕНЕНИЙ ВЕТРА ===
         self.var_wind_speed.trace_add("write", self.on_wind_change)
         self.var_wind_dir.trace_add("write", self.on_wind_change)
@@ -228,7 +233,7 @@ class UniversalBallisticStation:
         btn_action_frame = ctk.CTkFrame(log_top_bar, fg_color="transparent")
         btn_action_frame.pack(side="right")
 
-        self.btn_export = ctk.CTkButton(btn_action_frame, text="📋 Копировать", height=30, width=100, fg_color=COLOR_BG,
+        self.btn_export = ctk.CTkButton(btn_action_frame, text="Копировать", height=30, width=100, fg_color=COLOR_BG,
                                         hover_color=COLOR_BORDER, border_width=2, border_color=COLOR_BORDER,
                                         text_color=COLOR_TEXT,
                                         font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
@@ -236,7 +241,7 @@ class UniversalBallisticStation:
         self.btn_export.pack(side="left", padx=2)
         ToolTip(self.btn_export, "Скопировать все цели в буфер обмена\nдля передачи напарнику.", delay=0)
 
-        self.btn_import = ctk.CTkButton(btn_action_frame, text="📥 Вставить", height=30, width=100, fg_color=COLOR_BG,
+        self.btn_import = ctk.CTkButton(btn_action_frame, text="Вставить", height=30, width=100, fg_color=COLOR_BG,
                                         hover_color=COLOR_BORDER, border_width=2, border_color=COLOR_BORDER,
                                         text_color=COLOR_TEXT,
                                         font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
@@ -244,7 +249,7 @@ class UniversalBallisticStation:
         self.btn_import.pack(side="left", padx=2)
         ToolTip(self.btn_import, "Добавить цели из текста в буфере обмена,\nкоторый прислал напарник.", delay=0)
 
-        self.btn_clear = ctk.CTkButton(btn_action_frame, text="🗑 Стереть", height=30, width=90, fg_color=COLOR_CARD,
+        self.btn_clear = ctk.CTkButton(btn_action_frame, text="Стереть", height=30, width=90, fg_color=COLOR_CARD,
                                        hover_color=COLOR_BORDER, border_width=2, border_color=COLOR_BORDER,
                                        text_color=COLOR_TEXT,
                                        font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
@@ -434,13 +439,19 @@ class UniversalBallisticStation:
 
     def get_mil_from_table(self, dist, table):
         dists = sorted([float(k) for k in table.keys()])
+        if not dists:
+            return 0.0
         if dist <= dists[0]:
             return float(table[str(int(dists[0]))])
         elif dist >= dists[-1]:
-            d1, d2 = dists[-2], dists[-1]
-            m1, m2 = float(table[str(int(d1))]), float(table[str(int(d2))])
-            return m1 + (m2 - m1) * (dist - d1) / (d2 - d1)
+            # Линейная экстраполяция за пределы таблицы
+            if len(dists) >= 2:
+                d1, d2 = dists[-2], dists[-1]
+                m1, m2 = float(table[str(int(d1))]), float(table[str(int(d2))])
+                return m1 + (m2 - m1) * (dist - d1) / (d2 - d1)
+            return float(table[str(int(dists[-1]))])
         else:
+            # Линейная интерполяция между точками
             for i in range(len(dists) - 1):
                 if dists[i] <= dist <= dists[i + 1]:
                     d1, d2 = dists[i], dists[i + 1]
@@ -459,7 +470,7 @@ class UniversalBallisticStation:
             if not self.is_listening:
                 self.start_listening()
                 self.set_result_text(
-                    "🎧 РЕЖИМ 'СТРЕЛОК' АКТИВИРОВАН.\nОкно HUD появится на экране автоматически, как только Споттер пришлет данные.\n─────────────────────────────\n" + self.result_textbox.get(
+                    "[СЕТЬ] РЕЖИМ 'СТРЕЛОК' АКТИВИРОВАН.\nОкно HUD появится на экране автоматически, как только Споттер пришлет данные.\n─────────────────────────────\n" + self.result_textbox.get(
                         "0.0", tk.END))
 
         elif choice == "Споттер (Отправка)":
@@ -951,7 +962,7 @@ class UniversalBallisticStation:
         # Первый ряд: Выбор режима и IP
         net_row_1 = ctk.CTkFrame(self.net_frame, fg_color="transparent")
         net_row_1.pack(fill="x", pady=(0, 5))
-        ctk.CTkLabel(net_row_1, text="Режим (VPN):", text_color=COLOR_TEXT_MUTED, font=self.font_label).pack(
+        ctk.CTkLabel(net_row_1, text="Режим локальной сети:", text_color=COLOR_TEXT_MUTED, font=self.font_label).pack(
             side="left", padx=5)
         ctk.CTkOptionMenu(net_row_1, variable=self.net_role,
                           values=["Одиночка (Сеть выкл)", "Стрелок (Прием)", "Споттер (Отправка)"],
@@ -964,12 +975,12 @@ class UniversalBallisticStation:
         self.ent_ip = ctk.CTkEntry(self.net_spotter_frame, textvariable=self.net_ip, width=110, height=28,
                                    fg_color=COLOR_BG, border_color=COLOR_BORDER, text_color=COLOR_TEXT)
         self.ent_ip.pack(side="left", padx=5)
-        ctk.CTkLabel(self.net_spotter_frame, text="✅ Авто-отправка активна", text_color="#2ECC71",
+        ctk.CTkLabel(self.net_spotter_frame, text="[ВКЛ] Авто-отправка активна", text_color="#2ECC71",
                      font=ctk.CTkFont(weight="bold")).pack(side="left", padx=15)
 
         # Кнопка очистки для Стрелка
         self.net_shooter_frame = ctk.CTkFrame(net_row_1, fg_color="transparent")
-        self.btn_clear_hud = ctk.CTkButton(self.net_shooter_frame, text="🗑 Очистить HUD", height=28, width=130,
+        self.btn_clear_hud = ctk.CTkButton(self.net_shooter_frame, text="Очистить HUD", height=28, width=130,
                                            command=self.clear_shooter_hud, fg_color=COLOR_BG, border_width=2,
                                            border_color=COLOR_BORDER, text_color=COLOR_TEXT,
                                            font=ctk.CTkFont(weight="bold"))
@@ -985,21 +996,21 @@ class UniversalBallisticStation:
                                                  button_color=COLOR_CARD, text_color=COLOR_TEXT, state="disabled")
         self.target_dropdown.pack(side="left", padx=5)
 
-        self.btn_load_spec = ctk.CTkButton(self.net_action_row, text="📥 Ввести", height=28, width=80,
+        self.btn_load_spec = ctk.CTkButton(self.net_action_row, text="Ввести", height=28, width=80,
                                            command=self.load_specific_target, fg_color=COLOR_BG, border_width=2,
                                            border_color=COLOR_BORDER, hover_color=COLOR_BORDER, text_color=COLOR_TEXT,
                                            font=ctk.CTkFont(weight="bold"))
         self.btn_load_spec.pack(side="left", padx=2)
         ToolTip(self.btn_load_spec, "Подгрузить параметры выбранной цели\nобратно в поля калькулятора.", delay=0)
 
-        self.btn_update_spec = ctk.CTkButton(self.net_action_row, text="💾 Перезаписать", height=28, width=110,
+        self.btn_update_spec = ctk.CTkButton(self.net_action_row, text="Перезаписать", height=28, width=110,
                                              command=self.update_specific_target, fg_color=COLOR_BG, border_width=2,
                                              border_color=COLOR_BORDER, hover_color=COLOR_BORDER, text_color=COLOR_TEXT,
                                              font=ctk.CTkFont(weight="bold"))
         self.btn_update_spec.pack(side="left", padx=2)
         ToolTip(self.btn_update_spec, "Сохранить введенные изменения\nповерх выбранной цели.", delay=0)
 
-        self.btn_delete_spec = ctk.CTkButton(self.net_action_row, text="🗑 Удалить", height=28, width=80,
+        self.btn_delete_spec = ctk.CTkButton(self.net_action_row, text="Удалить", height=28, width=80,
                                              command=self.delete_specific_target, fg_color=COLOR_BG, border_width=2,
                                              border_color=COLOR_BORDER, hover_color=COLOR_BORDER, text_color=COLOR_TEXT,
                                              font=ctk.CTkFont(weight="bold"))
@@ -1029,7 +1040,7 @@ class UniversalBallisticStation:
         logs = self.load_logs()
         if not logs:
             self.btn_export.configure(text="Нет целей")
-            self.root.after(2000, lambda: self.btn_export.configure(text="📋 Копировать"))
+            self.root.after(2000, lambda: self.btn_export.configure(text="Копировать"))
             return
 
         export_str = json.dumps(logs, ensure_ascii=False)
@@ -1037,7 +1048,7 @@ class UniversalBallisticStation:
         self.root.clipboard_append(export_str)
 
         self.btn_export.configure(text="Скопировано!")
-        self.root.after(2000, lambda: self.btn_export.configure(text="📋 Копировать"))
+        self.root.after(2000, lambda: self.btn_export.configure(text="Копировать"))
 
     def import_logs_from_clipboard(self):
         try:
@@ -1067,11 +1078,11 @@ class UniversalBallisticStation:
             else:
                 self.btn_import.configure(text="Уже в списке")
 
-            self.root.after(2000, lambda: self.btn_import.configure(text="📥 Вставить", text_color=COLOR_TEXT))
+            self.root.after(2000, lambda: self.btn_import.configure(text="Вставить", text_color=COLOR_TEXT))
 
         except Exception:
             self.btn_import.configure(text="Ошибка данных", text_color="#FF4C4C")
-            self.root.after(2000, lambda: self.btn_import.configure(text="📥 Вставить", text_color=COLOR_TEXT))
+            self.root.after(2000, lambda: self.btn_import.configure(text="Вставить", text_color=COLOR_TEXT))
 
     def clear_logs(self):
         self.save_logs([])
@@ -1128,7 +1139,7 @@ class UniversalBallisticStation:
                                                        button_color=COLOR_CARD, text_color=COLOR_TEXT, state="disabled")
         self.calib_target_dropdown.pack(side="left", padx=5)
 
-        self.btn_load_calib_spec = ctk.CTkButton(calib_action_row, text="📥 Ввести", height=28, width=80,
+        self.btn_load_calib_spec = ctk.CTkButton(calib_action_row, text="Ввести", height=28, width=80,
                                                  command=self.load_specific_target, fg_color=COLOR_BG, border_width=2,
                                                  border_color=COLOR_BORDER, hover_color=COLOR_BORDER,
                                                  text_color=COLOR_TEXT,
@@ -1414,17 +1425,92 @@ class UniversalBallisticStation:
             self.calib_status_label.configure(text="Ошибка: В полях должны быть только цифры!",
                                               text_color=COLOR_BORDER)
 
+    def calc_theoretical_mil(self, dist, v0, k_drag):
+        """Базовый физический расчет падения пули (в MIL) при недостатке данных."""
+        if dist <= 100: return 0.0
+        k_aero = k_drag / 1000.0
+        if k_aero < 0.000001: k_aero = 0.000001
+
+        def get_drop(d):
+            try:
+                t = (math.exp(k_aero * d) - 1) / (k_aero * v0)
+                # Базовое падение под силой тяжести (9.81)
+                return 0.5 * 9.81 * (t ** 2)
+            except Exception:
+                return 0.0
+
+        drop_target = get_drop(dist)
+        drop_100 = get_drop(100)  # Пристрелка по умолчанию
+
+        # Угол ствола, чтобы попасть в 0 на 100м
+        zero_angle = drop_100 / 100.0
+        net_drop = drop_target - (zero_angle * dist)
+
+        mil = (net_drop * 1000.0) / dist
+        return round(max(0.0, mil), 2)
+
+    def extrapolate_smooth(self, existing_table, v0, k_drag):
+        """Продвинутая экстраполяция: вычисляет ускорение падения пули по реальным точкам"""
+        full = {int(k): float(v) for k, v in existing_table.items()}
+
+        for d in range(100, 2100, 100):
+            if d in full: continue
+
+            known = sorted(full.keys())
+            smaller = [k for k in known if k < d]
+            larger = [k for k in known if k > d]
+
+            if smaller and larger:
+                # Если это пропуск внутри таблицы - делаем линейную интерполяцию
+                d1, d2 = smaller[-1], larger[0]
+                y1, y2 = full[d1], full[d2]
+                full[d] = round(y1 + (y2 - y1) * (d - d1) / (d2 - d1), 2)
+            elif len(smaller) >= 2:
+                # Экстраполяция дальних дистанций на основе последних 2-3 точек
+                d2, d1 = smaller[-1], smaller[-2]
+                y2, y1 = full[d2], full[d1]
+
+                # Скорость изменения на 100м
+                dy = (y2 - y1) / ((d2 - d1) / 100.0)
+
+                # Вычисление ускорения падения
+                ddy = 0.0
+                if len(smaller) >= 3:
+                    d0 = smaller[-3]
+                    y0 = full[d0]
+                    dy_prev = (y1 - y0) / ((d1 - d0) / 100.0)
+                    ddy = dy - dy_prev
+                else:
+                    ddy = 0.1  # Небольшое базовое ускорение
+
+                cur_dy = dy + max(0, ddy)  # Гарантируем, что падение всегда ускоряется
+                steps = (d - d2) / 100.0
+                val = y2 + cur_dy * steps
+                full[d] = round(val, 2)
+                # Добавляем точку, чтобы следующая строилась на её основе
+                full[d] = round(val, 2)
+                known.append(d)
+                known.sort()
+            else:
+                # Если точек < 2, используем базовую физику
+                full[d] = self.calc_theoretical_mil(d, v0, k_drag)
+                if full[d] > 0 or d == 100:
+                    known.append(d)
+                    known.sort()
+
+        return full
+
     # ВКЛАДКА 3: РЕДАКТОР ПРОФИЛЕЙ
     def build_editor_tab(self):
         center_frame = ctk.CTkFrame(self.tab_edit, fg_color="transparent")
-        center_frame.pack(expand=True, fill="y", pady=20)
+        center_frame.pack(expand=True, fill="both", pady=10)
 
         ed_box = ctk.CTkFrame(center_frame, corner_radius=15, border_width=2, border_color=COLOR_BORDER,
-                              fg_color=COLOR_CARD, width=650)
+                              fg_color=COLOR_CARD)
         ed_box.pack(pady=10, padx=20, fill="both", expand=True)
 
         top_bar = ctk.CTkFrame(ed_box, fg_color="transparent")
-        top_bar.pack(fill="x", padx=30, pady=20)
+        top_bar.pack(fill="x", padx=30, pady=(20, 5))
 
         ctk.CTkLabel(top_bar, text="Выберите профиль:", text_color=COLOR_TEXT_MUTED, font=self.font_label).pack(
             side="left", padx=(0, 10))
@@ -1442,9 +1528,16 @@ class UniversalBallisticStation:
 
         ctk.CTkFrame(ed_box, height=2, fg_color=COLOR_BORDER).pack(fill="x", padx=20, pady=5)
 
+        # РАЗДЕЛЕНИЕ НА 2 ГЛАВНЫХ БЛОКА
         grid_frame = ctk.CTkFrame(ed_box, fg_color="transparent")
-        grid_frame.pack(fill="x", padx=30, pady=10)
-        grid_frame.grid_columnconfigure(1, weight=1)
+        grid_frame.pack(fill="both", expand=True, padx=20, pady=5)
+
+        grid_frame.grid_columnconfigure(0, weight=1)  # Основные параметры
+        grid_frame.grid_columnconfigure(1, weight=2)  # Блок с таблицами
+
+        # КОЛОНКА 1: Базовые характеристики
+        basic_frame = ctk.CTkFrame(grid_frame, fg_color="transparent")
+        basic_frame.grid(row=0, column=0, sticky="n", padx=(0, 10))
 
         self.var_name = ctk.StringVar()
         self.var_v0 = ctk.StringVar()
@@ -1452,50 +1545,107 @@ class UniversalBallisticStation:
         self.var_wind = ctk.StringVar()
 
         tt_name = "Название профиля, которое будет отображаться\nв выпадающем списке калькулятора."
-        tt_v0 = "Скорость, с которой пуля вылетает из ствола.\nОна влияет на общее время полета для ветра."
+        tt_v0 = "Скорость пули. Влияет на время полета и\nавтоматический расчет падения."
         tt_drag = "Сопротивление воздуха. Чем меньше число, тем прямее пуля."
         tt_wind = "Множитель восприимчивости пули к боковому ветру."
 
-        self.add_edit_row(grid_frame, 0, "Название оружия:", self.var_name, tt_name)
-        self.add_edit_row(grid_frame, 1, "v0 (Скорость пули, м/с):", self.var_v0, tt_v0)
-        self.add_edit_row(grid_frame, 2, "k_drag (Сопротивление воздуха):", self.var_drag, tt_drag)
-        self.add_edit_row(grid_frame, 3, "wind_factor (Влияние ветра):", self.var_wind, tt_wind)
+        self.add_edit_row(basic_frame, 0, "Название оружия:", self.var_name, tt_name)
+        self.add_edit_row(basic_frame, 1, "v0 (Скорость, м/с):", self.var_v0, tt_v0)
+        self.add_edit_row(basic_frame, 2, "k_drag (Сопротивление):", self.var_drag, tt_drag)
+        self.add_edit_row(basic_frame, 3, "wind_factor (Ветер):", self.var_wind, tt_wind)
+
+        # КОЛОНКА 2: Объединенный блок таблиц (Scope)
+        table_container = ctk.CTkFrame(grid_frame, fg_color="transparent")
+        table_container.grid(row=0, column=1, sticky="n", padx=(10, 0))
+
+        # Общий заголовок и одна кнопка-подсказка
+        table_hdr = ctk.CTkFrame(table_container, fg_color="transparent")
+        table_hdr.pack(fill="x", pady=(0, 10))
+
+        ctk.CTkLabel(table_hdr, text="Таблица поправок прицела (MIL)", text_color=COLOR_TEXT_MUTED,
+                     font=self.font_label).pack(side="left", padx=(0, 5))
+        btn_help_table = ctk.CTkButton(table_hdr, text="?", width=26, height=26, corner_radius=13,
+                                       fg_color="transparent", border_width=2, border_color=COLOR_BORDER,
+                                       text_color=COLOR_BORDER, hover_color=COLOR_BG, font=ctk.CTkFont(weight="bold"))
+        btn_help_table.pack(side="left")
+        ToolTip(btn_help_table,
+                "Физическое падение пули (Drop) в MIL.\nКалькулятору нужны эти данные, чтобы точно знать,\nнасколько проседает пуля, и рассчитать идеальную\nвертикальную поправку прицела для вашей цели.")
+
+        # Сетка для колонок 100-1000м и 1100-2000м
+        table_columns_frame = ctk.CTkFrame(table_container, fg_color="transparent")
+        table_columns_frame.pack(fill="both", expand=True)
+        table_columns_frame.grid_columnconfigure(0, weight=1)
+        table_columns_frame.grid_columnconfigure(1, weight=1)
+
+        # Левая часть таблицы: 100-1000м
+        scope1_frame = ctk.CTkFrame(table_columns_frame, fg_color="transparent")
+        scope1_frame.grid(row=0, column=0, sticky="n", padx=(0, 10))
+
+        self.scope_vars = {}
+        for d in range(100, 1100, 100):
+            row_frame = ctk.CTkFrame(scope1_frame, fg_color="transparent")
+            row_frame.pack(fill="x", pady=2)
+            ctk.CTkLabel(row_frame, text=f"{d}м:", width=50, anchor="e", text_color=COLOR_TEXT,
+                         font=self.font_label).pack(side="left", padx=5)
+            sv = ctk.StringVar()
+            self.scope_vars[str(d)] = sv
+            ent = ctk.CTkEntry(row_frame, textvariable=sv, width=60, height=24, fg_color=COLOR_BG,
+                               border_color=COLOR_BORDER, text_color=COLOR_TEXT)
+            ent.pack(side="left", padx=5)
+
+        # Правая часть таблицы: 1100-2000м
+        scope2_frame = ctk.CTkFrame(table_columns_frame, fg_color="transparent")
+        scope2_frame.grid(row=0, column=1, sticky="n", padx=(10, 0))
+
+        for d in range(1100, 2100, 100):
+            row_frame = ctk.CTkFrame(scope2_frame, fg_color="transparent")
+            row_frame.pack(fill="x", pady=2)
+            ctk.CTkLabel(row_frame, text=f"{d}м:", width=50, anchor="e", text_color=COLOR_TEXT,
+                         font=self.font_label).pack(side="left", padx=5)
+            sv = ctk.StringVar()
+            self.scope_vars[str(d)] = sv
+            ent = ctk.CTkEntry(row_frame, textvariable=sv, width=60, height=24, fg_color=COLOR_BG,
+                               border_color=COLOR_BORDER, text_color=COLOR_TEXT)
+            ent.pack(side="left", padx=5)
 
         ctk.CTkFrame(ed_box, height=2, fg_color=COLOR_BORDER).pack(fill="x", padx=20, pady=5)
 
         btn_frame = ctk.CTkFrame(ed_box, fg_color="transparent")
-        btn_frame.pack(fill="x", padx=30, pady=20)
+        btn_frame.pack(fill="x", padx=30, pady=(5, 10))
 
-        self.editor_action_var = ctk.StringVar(value="Сохранить профиль")
-        self.action_menu = ctk.CTkOptionMenu(btn_frame, variable=self.editor_action_var,
-                                             values=["Сохранить профиль", "Удалить профиль"], height=40,
-                                             fg_color=COLOR_BORDER, button_color=COLOR_CARD, text_color=COLOR_TEXT)
-        self.action_menu.pack(side="left", expand=True, padx=5, fill="x")
+        self.btn_save_profile = ctk.CTkButton(btn_frame, text="Сохранить профиль", fg_color=COLOR_ACCENT,
+                                              hover_color=COLOR_BORDER, text_color=COLOR_BG,
+                                              height=40, font=ctk.CTkFont(weight="bold"),
+                                              command=self.save_current_profile)
+        self.btn_save_profile.pack(side="left", expand=True, padx=5, fill="x")
 
-        ctk.CTkButton(btn_frame, text="Выполнить", fg_color=COLOR_ACCENT, hover_color=COLOR_BORDER, text_color=COLOR_BG,
-                      height=40, font=ctk.CTkFont(weight="bold"), command=self.execute_editor_action).pack(side="left",
-                                                                                                           expand=True,
-                                                                                                           padx=5,
-                                                                                                           fill="x")
+        self.delete_confirm_state = False
+        self.btn_delete_profile = ctk.CTkButton(btn_frame, text="Удалить профиль", fg_color=COLOR_BG,
+                                                hover_color=COLOR_BORDER, border_width=2, border_color=COLOR_BORDER,
+                                                text_color=COLOR_TEXT,
+                                                height=40, font=ctk.CTkFont(weight="bold"),
+                                                command=self.confirm_delete_profile)
+        self.btn_delete_profile.pack(side="left", expand=True, padx=5, fill="x")
 
-        self.edit_status_label = ctk.CTkLabel(ed_box, text="Вертикальное падение жестко зашито в таблицу LUT.",
+        self.edit_status_label = ctk.CTkLabel(ed_box,
+                                              text="Оставьте поля дистанции пустыми для авто-расчета падения пули.",
                                               text_color=COLOR_TEXT_MUTED, font=self.font_label)
-        self.edit_status_label.pack(pady=(0, 15))
+        self.edit_status_label.pack(pady=(0, 10))
 
         if initial_weapon:
             self.load_profile_into_editor(initial_weapon)
 
     def add_edit_row(self, parent, row, label_text, string_var, tooltip_text):
         ctk.CTkLabel(parent, text=label_text, text_color=COLOR_TEXT, font=self.font_label).grid(row=row, column=0,
-                                                                                                sticky="w", pady=12,
-                                                                                                padx=(10, 5))
-        ctk.CTkEntry(parent, textvariable=string_var, width=160, height=35, fg_color=COLOR_BG,
-                     border_color=COLOR_BORDER, text_color=COLOR_TEXT).grid(row=row, column=1, sticky="e", pady=12,
-                                                                            padx=(5, 10))
-        help_btn = ctk.CTkButton(parent, text="?", width=28, height=28, corner_radius=14, fg_color="transparent",
+                                                                                                sticky="w", pady=10,
+                                                                                                padx=(0, 5))
+        ctk.CTkEntry(parent, textvariable=string_var, width=110, height=30, fg_color=COLOR_BG,
+                     border_color=COLOR_BORDER, text_color=COLOR_TEXT).grid(row=row, column=1, sticky="e", pady=10,
+                                                                            padx=(5, 5))
+        help_btn = ctk.CTkButton(parent, text="?", width=26, height=26, corner_radius=13, fg_color="transparent",
                                  border_width=2, border_color=COLOR_BORDER, text_color=COLOR_BORDER,
                                  hover_color=COLOR_BG, font=ctk.CTkFont(weight="bold"))
-        help_btn.grid(row=row, column=2, sticky="e", padx=(0, 10))
+        help_btn.grid(row=row, column=2, sticky="e", padx=(0, 0))
         ToolTip(help_btn, tooltip_text)
 
     def load_profile_into_editor(self, profile_name):
@@ -1504,24 +1654,59 @@ class UniversalBallisticStation:
             self.var_v0.set("850.0")
             self.var_drag.set("0.20")
             self.var_wind.set("1.0")
-            self.edit_status_label.configure(text="Выберите действие и нажмите 'Выполнить'.",
+
+            for d_str, sv in self.scope_vars.items():
+                sv.set("")  # Очищаем таблицу для нового оружия
+
+            self.edit_status_label.configure(text="Настройте параметры и сохраните профиль.",
                                              text_color=COLOR_TEXT_MUTED)
+            self.reset_delete_button()
             return
 
         if profile_name not in self.profiles: return
         data = self.profiles[profile_name]
         self.var_name.set(profile_name)
-        self.var_v0.set(str(data.get("v0", "")))
-        self.var_drag.set(str(data.get("k_drag", "")))
-        self.var_wind.set(str(data.get("wind_factor", "")))
-        self.edit_status_label.configure(text=f"Профиль '{profile_name}' загружен.", text_color=COLOR_TEXT)
 
-    def execute_editor_action(self):
-        action = self.editor_action_var.get()
-        if "Сохранить" in action:
-            self.save_current_profile()
-        elif "Удалить" in action:
+        v0 = float(data.get("v0", 850.0))
+        k_drag = float(data.get("k_drag", 0.20))
+
+        self.var_v0.set(str(v0))
+        self.var_drag.set(str(k_drag))
+        self.var_wind.set(str(data.get("wind_factor", 1.0)))
+
+        st = data.get("scope_table", {})
+        st_int = {}
+        for k, v in st.items():
+            if str(k).isdigit():
+                st_int[int(k)] = float(v)
+
+        # Динамически вычисляем все поля (до 2000м), даже если профиль их не содержит
+        full_st = self.extrapolate_smooth(st_int, v0, k_drag)
+
+        for d in range(100, 2100, 100):
+            self.scope_vars[str(d)].set(str(full_st.get(d, "")))
+
+        self.edit_status_label.configure(text=f"Профиль '{profile_name}' загружен. Пустые поля просчитаны.",
+                                         text_color=COLOR_TEXT)
+        self.reset_delete_button()
+
+    def confirm_delete_profile(self):
+        if self.delete_confirm_state:
             self.delete_profile()
+            self.reset_delete_button()
+        else:
+            self.delete_confirm_state = True
+            self.btn_delete_profile.configure(text="Точно удалить? (Нажми еще раз)", fg_color="#7A1C1C",
+                                              border_color="#7A1C1C", text_color="#FFFFFF")
+            self.delete_timer = self.root.after(3000, self.reset_delete_button)
+
+    def reset_delete_button(self):
+        self.delete_confirm_state = False
+        self.btn_delete_profile.configure(text="Удалить профиль", fg_color=COLOR_BG, border_color=COLOR_BORDER,
+                                          text_color=COLOR_TEXT)
+        if hasattr(self, 'delete_timer') and self.delete_timer:
+            self.root.after_cancel(self.delete_timer)
+            self.delete_timer = None
 
     def save_current_profile(self):
         old_name = self.edit_weapon_var.get()
@@ -1532,13 +1717,31 @@ class UniversalBallisticStation:
             return
 
         try:
+            v0_val = float(self.var_v0.get().replace(',', '.'))
+            drag_val = float(self.var_drag.get().replace(',', '.'))
+            wind_val = float(self.var_wind.get().replace(',', '.'))
+
+            entered_st = {}
+            for d in range(100, 2100, 100):
+                val_str = self.scope_vars[str(d)].get().strip()
+                if val_str:
+                    entered_st[d] = float(val_str.replace(',', '.'))
+
+            # Автоматически достраиваем недостающие поля при сохранении
+            full_table = self.extrapolate_smooth(entered_st, v0_val, drag_val)
+
+            new_scope_table = {str(k): v for k, v in full_table.items()}
+
+            # Обновляем UI, чтобы пользователь увидел финальный просчет
+            for d in range(100, 2100, 100):
+                self.scope_vars[str(d)].set(str(new_scope_table[str(d)]))
+
             profile_data = {
-                "v0": float(self.var_v0.get().replace(',', '.')),
-                "k_drag": float(self.var_drag.get().replace(',', '.')),
-                "wind_factor": float(self.var_wind.get().replace(',', '.'))
+                "v0": v0_val,
+                "k_drag": drag_val,
+                "wind_factor": wind_val,
+                "scope_table": new_scope_table
             }
-            profile_data["scope_table"] = self.profiles.get(old_name, {}).get("scope_table", DEFAULT_PROFILES[
-                "M40A5 (.308 Win / M61)"]["scope_table"])
 
         except ValueError:
             self.edit_status_label.configure(text="Ошибка: В полях должны быть только цифры!", text_color=COLOR_TEXT)
@@ -1551,7 +1754,7 @@ class UniversalBallisticStation:
         self.save_profiles()
         self.refresh_dropdowns()
         self.edit_weapon_var.set(new_name)
-        self.edit_status_label.configure(text="Профиль успешно сохранен!", text_color=COLOR_TEXT)
+        self.edit_status_label.configure(text="Профиль сохранен! (Пустые поля просчитаны)", text_color=COLOR_TEXT)
 
     def delete_profile(self):
         name = self.edit_weapon_var.get()
@@ -1683,7 +1886,7 @@ class UniversalBallisticStation:
 
         # Формирование супер-компактного пакета для пересылки
         desc_str = f" | {desc}" if desc else f" | {distance:.0f}м"
-        compact_payload = f"[{target_name}{desc_str}] ⏱ {time_of_flight:.2f}с\n    {hud_y}   |   {hud_x}"
+        compact_payload = f"[{target_name}{desc_str}] t={time_of_flight:.2f}с\n    {hud_y}   |   {hud_x}"
 
         return res, compact_payload
 
