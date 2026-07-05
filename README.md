@@ -1,7 +1,7 @@
 # CalcWindyBal — тактический баллистический калькулятор на Python для ARMA REFORGER
 
 # Вот ссылка на саму программу в Гугл диске
-https://drive.google.com/file/d/145xHerALYdDSczAQ_slHCX2ToXJtsLVM/view?usp=sharing
+https://drive.google.com/file/d/1VqmS3rzKixKNWkXxP6wfQU8gN3tl4OHD/view?usp=sharing
 
 
 
