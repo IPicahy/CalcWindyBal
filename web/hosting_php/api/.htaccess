@@ -1,0 +1,12 @@
+<IfModule mod_authz_core.c>
+  <FilesMatch "^(config|db|seed)\.php$">
+    Require all denied
+  </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+  <FilesMatch "^(config|db|seed)\.php$">
+    Order allow,deny
+    Deny from all
+  </FilesMatch>
+</IfModule>
+Options -Indexes

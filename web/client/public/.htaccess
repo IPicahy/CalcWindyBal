@@ -1,0 +1,61 @@
+DirectoryIndex index.html
+Options -Indexes
+AddDefaultCharset UTF-8
+ErrorDocument 404 /404.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Pass Authorization header to PHP (FastCGI / CGI / Apache)
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+  # Protect hidden files (except .well-known), internal PHP config/seed/db files and SQLite directory
+  RewriteRule (^|/)\.(?!well-known/) - [F,L]
+  RewriteRule ^api/data(/.*)?$ - [F,L]
+  RewriteRule ^api/(config|db|seed)\.php$ - [F,L]
+
+  # Route REST API calls (/api/*) to PHP front controller
+  RewriteRule ^api/index\.php$ - [L]
+  RewriteRule ^api/?(.*)$ api/index.php [QSA,L]
+
+  # Serve existing static files, index.html, 404.html and directories directly
+  RewriteRule ^(index|404)\.html$ - [L]
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Frontend React SPA known routes (200 OK via index.html)
+  RewriteRule ^(about|landing|home|overview|sniper|calculator|calc|reticle|table|mortar|mortars|map|measure|editor|profiles|network|squad|comms|hub|community|workshop)/?$ /index.html [NC,L]
+
+  # Return real HTTP 404 (renders ErrorDocument /404.html) for unknown paths
+  RewriteCond %{REQUEST_URI} !^/ws$
+  RewriteRule ^ - [R=404,L]
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript text/javascript application/json image/svg+xml
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://mc.yandex.ru; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://mc.yandex.ru https:; connect-src 'self' ws: wss: https://mc.yandex.ru wss://mc.yandex.ru; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+
+  <FilesMatch "\.php$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "^(index|404)\.html$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "\.(js|css)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "\.(webp|svg|png|jpg|jpeg|ico)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>

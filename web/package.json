@@ -1,0 +1,18 @@
+{
+  "name": "windy-calc-root",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "dev:web": "npm run dev --prefix client",
+    "dev:client": "npm run dev --prefix client",
+    "dev:server": "npm run dev --prefix server",
+    "dev": "npm run dev --prefix client",
+    "build:web": "npm run build --prefix client",
+    "build:client": "npm run build --prefix client",
+    "build:server": "npm run build --prefix server",
+    "build": "npm run build --prefix client && npm run build --prefix server",
+    "deploy": "npm run build:web && python deploy.py",
+    "start": "node server/dist/index.js",
+    "preview": "npm run preview --prefix client"
+  }
+}

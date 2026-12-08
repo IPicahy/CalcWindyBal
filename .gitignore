@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+*/node_modules/
+**/node_modules/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# IDEs & Agents
+.idea/
+.vscode/
+.agents/
+
+# Build artifacts & binaries
+dist/
+build/
+desktop/dist/
+desktop/build/
+desktop/WindyBal_Calc/
+desktop/*.rar
+web/client/dist/
+web/server/dist/
+*.zip
+
+# SQLite databases & runtime data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+web/server/data/*.db*
+web/hosting_php/api/data/*.db*
+desktop/app/data/session_*.json
+utils/audit_results/
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
+
+# Secrets & local configs
+.env
+.env.*
+!.env.example
+web/.env.deploy
+!.env.deploy.example
+!web/.env.deploy.example
+web/hosting_php/api/data/.secrets.php
+web/hosting_php/api/data/.schema_*.ready
+web/server/data/.secrets.json

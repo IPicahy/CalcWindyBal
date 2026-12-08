@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+:root {
+  --color-bg: #14161d;
+  --color-card: #1c1f28;
+  --color-card-subtle: #171922;
+  --color-border: #2a2e3b;
+  --color-border-hover: #3d4354;
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
+  --color-text: #f1f5f9;
+  --color-text-muted: #8e96a8;
+}
+
+/* Force angular sharp corners everywhere across all elements */
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+/* Tactical Angular Scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #14161d;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a2e3b;
+  border-radius: 0 !important;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3d4354;
+}
+
+/* Tactical Angular Number inputs */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Tactical Hardware Sliders (sharp block thumb) */
+input[type="range"] {
+  -webkit-appearance: none;
+  background: #14161d;
+  border: 1px solid #2a2e3b;
+  height: 6px;
+  outline: none;
+  border-radius: 0 !important;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 10px;
+  height: 18px;
+  background: #3b82f6;
+  border: 1px solid #60a5fa;
+  border-radius: 0 !important;
+  cursor: ew-resize;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  background: #60a5fa;
+}
+
+/* Tactical selection */
+::selection {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+/* Hide scrollbars on horizontal mobile navigation strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Tactical slim horizontal scrollbar */
+.tactical-scrollbar::-webkit-scrollbar {
+  height: 3px;
+}
+.tactical-scrollbar::-webkit-scrollbar-track {
+  background: rgba(19, 21, 27, 0.7);
+}
+.tactical-scrollbar::-webkit-scrollbar-thumb {
+  background: #2c303d;
+  border-radius: 2px;
+}
+.tactical-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #3b82f6;
+}
+.tactical-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #2c303d rgba(19, 21, 27, 0.7);
+}
+
+/* Mobile & Touchscreen Ergonomics */
+@media (max-width: 640px) {
+  input[type="range"] {
+    height: 8px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    width: 16px;
+    height: 24px;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px; /* Prevents iOS Safari auto-zoom on input focus */
+  }
+}
